@@ -5,6 +5,9 @@
 //   Blu-ray  (blue)   Blu-ray release (BD, BDRip, Blu-ray...)
 //   Remux    (red)    untouched Blu-ray remux
 //   WEB      (yellow) web release (WEB-DL, WEBRip, Crunchyroll, Netflix...)
+//   German   (black-red-gold) has German audio
+//   Last used (purple) the release group you picked last time for this anime
+// Results with 0 seeders that your debrid service doesn't have cached are faded out.
 // It reads nothing from your account and sends nothing anywhere; it only changes how the result list looks.
 
 function init() {
@@ -27,7 +30,24 @@ function init() {
             remux: { label: "Remux", icon: "disc", css: "background:#b91c1c;color:#ffffff", title: "Untouched Blu-ray remux" },
             bd: { label: "Blu-ray", icon: "disc", css: "background:#1d4ed8;color:#ffffff", title: "Blu-ray release" },
             web: { label: "WEB", icon: "globe", css: "background:#facc15;color:#1c1917", title: "Web release" },
+            ger: { label: "German", icon: "", flag: true, css: "background:#0b0b0b;color:#FFCE00;border:1px solid rgba(255,206,0,.45)", title: "German audio" },
+            last: { label: "Last used", icon: "", css: "background:#7c3aed;color:#ffffff", title: "The release group you picked last time for this anime" },
         }
+        const FLAG = '<svg width="14" height="10" viewBox="0 0 5 3" aria-hidden="true" style="display:block;border-radius:2px;flex:none"><rect width="5" height="1" y="0" fill="#000"/><rect width="5" height="1" y="1" fill="#DD0000"/><rect width="5" height="1" y="2" fill="#FFCE00"/></svg>'
+
+        function german(n) {
+            return /\bGer(?:man)?[\s._-]*(?:Dub(?:bed)?|DL)\b|\bGerDub\b|\bDeutsch\b|\[DF\]|\bGER[\s._-]*(?:BD|DL|Dub|Remux|[+&\/])|\b(?:JAP|JPN|JA)[\s._-]*[+&\/][\s._-]*GER\b|\bGerman[\s._-]*(?:Jap(?:anese)?|ver)\b/.test(n) ||
+                /\bgerman[\s._-]*dub|\bdeutsch\b|\bgerdub\b/i.test(n) || /\bAudio\b[^\]\)]*\bGER\b/i.test(n) ||
+                (/\bGerman\b/i.test(n) && !/\bGerman[\s._-]*Sub/i.test(n))
+        }
+
+        // Remember which release group you pick per anime
+        let currentId = ""
+        ctx.screen.onNavigate((e) => { currentId = (e.searchParams && e.searchParams.id) || "" })
+        function lastUsed(id) { try { return (id && $storage.get("last." + id)) || "" } catch (e) { return "" } }
+        const clickBound = new Set()
+        const faded = new Map()
+        const cleanGroup = (g) => String(g || "").replace(/^⚡\s*/, "").trim()
 
         const WEB_GROUPS = /^\[(?:SubsPlease|Erai-raws|HorribleSubs|ToonsHub|Tsundere-Raws|SubsPlus\+|Yameii|VARYG|ASW|DKB)\]/i
 
@@ -43,7 +63,7 @@ function init() {
 
         function badgeHtml(key) {
             const b = BADGES[key]
-            const icon = b.icon
+            const icon = b.flag ? FLAG : b.icon
                 ? '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' + ICONS[b.icon] + "</svg>"
                 : ""
             return '<span data-indicator-badge="' + key + '" title="' + b.title + '" style="' + BASE + ";" + b.css + '">' +
@@ -60,6 +80,27 @@ function init() {
                 if (cached) keys.push("cached")
                 const src = source(name)
                 if (src) keys.push(src)
+                if (german(name)) keys.push("ger")
+                const group = cleanGroup(item.attributes && item.attributes["data-release-group"])
+                const last = lastUsed(currentId)
+                if (group && last && group.toLowerCase() === String(last).toLowerCase()) keys.push("last")
+
+                // Remember the group when you pick this result
+                if (!clickBound.has(item.id)) {
+                    clickBound.add(item.id)
+                    item.addEventListener("click", () => {
+                        try { if (currentId && group) $storage.set("last." + currentId, group) } catch (e) { }
+                    })
+                }
+
+                // Fade out dead torrents (0 seeders) unless they're cached
+                const text = (await item.getText()) || ""
+                const dead = !cached && /\bNo\s*seeders?\b|(?:^|\D)0\s*seeders?\b/i.test(text)
+                if (faded.get(item.id) !== dead) {
+                    faded.set(item.id, dead)
+                    if (dead) item.setStyle("opacity", "0.45")
+                    else item.removeStyle("opacity")
+                }
                 const wanted = keys.join(",")
 
                 const existing = await title.queryOne("[data-indicator-badges]")
@@ -80,6 +121,7 @@ function init() {
         }
 
         ctx.dom.onReady(() => {
+            ctx.screen.loadCurrent()
             ctx.dom.observe(ITEM, (items) => {
                 for (const item of items) decorate(item)
             })
