@@ -1,0 +1,87 @@
+/// <reference path="./plugin.d.ts" />
+
+// Indicator Badges: adds small colored badges next to the title of torrent results.
+//   Cached   (green)  your debrid service (e.g. TorBox) already has it, plays instantly
+//   Blu-ray  (blue)   Blu-ray release (BD, BDRip, Blu-ray...)
+//   Remux    (red)    untouched Blu-ray remux
+//   WEB      (yellow) web release (WEB-DL, WEBRip, Crunchyroll, Netflix...)
+// It reads nothing from your account and sends nothing anywhere; it only changes how the result list looks.
+
+function init() {
+    $ui.register((ctx) => {
+        const ITEM = "[data-torrent-preview-item]"
+
+        const BASE = [
+            "display:inline-flex", "flex:none", "align-items:center", "gap:0.3rem",
+            "border-radius:var(--radius-md, 0.5rem)", "font-size:0.75rem", "font-weight:600",
+            "line-height:1", "padding:0.3rem 0.55rem", "white-space:nowrap", "letter-spacing:0.01em",
+        ].join(";")
+
+        const ICONS = {
+            bolt: '<path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z"/>',
+            disc: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 7a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"/>',
+            globe: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-2.9a15.7 15.7 0 0 0-1.4-3.6A8 8 0 0 1 18.9 8zM12 4c.8 1.2 1.5 2.5 1.9 4h-3.8c.4-1.5 1.1-2.8 1.9-4zM4.3 14a8.2 8.2 0 0 1 0-4h3.4a16.5 16.5 0 0 0 0 4H4.3zm.8 2h2.9c.3 1.3.8 2.5 1.4 3.6A8 8 0 0 1 5.1 16zM8 8H5.1a8 8 0 0 1 4.3-3.6C8.8 5.5 8.3 6.7 8 8zm4 12c-.8-1.2-1.5-2.5-1.9-4h3.8c-.4 1.5-1.1 2.8-1.9 4zm2.3-6H9.7a14.7 14.7 0 0 1 0-4h4.6a14.7 14.7 0 0 1 0 4zm.3 5.6c.6-1.1 1.1-2.3 1.4-3.6h2.9a8 8 0 0 1-4.3 3.6zm1.7-5.6a16.5 16.5 0 0 0 0-4h3.4a8.2 8.2 0 0 1 0 4h-3.4z"/>',
+        }
+
+        const BADGES = {
+            cached: { label: "Cached", icon: "bolt", css: "background:#15803d;color:#ffffff", title: "Instantly available on your debrid service" },
+            remux: { label: "Remux", icon: "disc", css: "background:#b91c1c;color:#ffffff", title: "Untouched Blu-ray remux" },
+            bd: { label: "Blu-ray", icon: "disc", css: "background:#1d4ed8;color:#ffffff", title: "Blu-ray release" },
+            web: { label: "WEB", icon: "globe", css: "background:#facc15;color:#1c1917", title: "Web release" },
+        }
+
+        const WEB_GROUPS = /^\[(?:SubsPlease|Erai-raws|HorribleSubs|ToonsHub|Tsundere-Raws|SubsPlus\+|Yameii|VARYG|ASW|DKB)\]/i
+
+        function source(name) {
+            const n = name || ""
+            if (/\bremux\b|\bBDMV\b/i.test(n)) return "remux"
+            if (/\b(?:BD(?:Rip)?|BRRip|Blu[\s._-]?Ray|BD\d{3,4}p?|UHD[\s._-]?BD)\b/i.test(n)) return "bd"
+            if (/\bWEB(?:[\s._-]?(?:DL|Rip))?\b|\bWEB\d{3,4}p?\b/i.test(n) ||
+                /\b(?:CR|AMZN|NF|DSNP|HIDIVE|HIDI|ADN|ABEMA|Baha|B-Global|Crunchyroll|Funimation|Netflix)\b/.test(n) ||
+                WEB_GROUPS.test(n) || /\(Weekly\)|\[Weekly\]/i.test(n)) return "web"
+            return ""
+        }
+
+        function badgeHtml(key) {
+            const b = BADGES[key]
+            return '<span data-indicator-badge="' + key + '" title="' + b.title + '" style="' + BASE + ";" + b.css + '">' +
+                '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
+                ICONS[b.icon] + "</svg><span>" + b.label + "</span></span>"
+        }
+
+        async function decorate(item) {
+            try {
+                const title = await item.queryOne("[data-torrent-preview-item-title]")
+                if (!title) return
+                const cached = !!(await item.queryOne("[data-torrent-preview-item-debrid-cached-badge]"))
+                const name = (item.attributes && item.attributes["data-torrent-name"]) || (await item.getAttribute("data-torrent-name")) || ""
+                const keys = []
+                if (cached) keys.push("cached")
+                const src = source(name)
+                if (src) keys.push(src)
+                const wanted = keys.join(",")
+
+                const existing = await title.queryOne("[data-indicator-badges]")
+                if (existing) {
+                    if ((await existing.getAttribute("data-indicator-badges")) === wanted) return
+                    existing.remove()
+                }
+                if (!keys.length) return
+
+                const box = await ctx.dom.createElement("span")
+                box.setAttribute("data-indicator-badges", wanted)
+                box.setCssText("display:inline-flex;flex:none;gap:0.35rem;margin-left:0.25rem;align-items:center")
+                box.setInnerHTML(keys.map(badgeHtml).join(""))
+                title.append(box)
+            } catch (e) {
+                console.error("Indicator Badges: " + e)
+            }
+        }
+
+        ctx.dom.onReady(() => {
+            ctx.dom.observe(ITEM, (items) => {
+                for (const item of items) decorate(item)
+            })
+        })
+    })
+}
