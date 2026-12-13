@@ -1,7 +1,7 @@
 {
     "id": "indicator-badges",
     "name": "Indicator Badges",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "type": "plugin",
     "language": "javascript",
     "lang": "multi",

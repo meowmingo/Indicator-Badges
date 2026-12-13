@@ -18,13 +18,12 @@ function init() {
         ].join(";")
 
         const ICONS = {
-            bolt: '<path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z"/>',
             disc: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 7a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"/>',
             globe: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-2.9a15.7 15.7 0 0 0-1.4-3.6A8 8 0 0 1 18.9 8zM12 4c.8 1.2 1.5 2.5 1.9 4h-3.8c.4-1.5 1.1-2.8 1.9-4zM4.3 14a8.2 8.2 0 0 1 0-4h3.4a16.5 16.5 0 0 0 0 4H4.3zm.8 2h2.9c.3 1.3.8 2.5 1.4 3.6A8 8 0 0 1 5.1 16zM8 8H5.1a8 8 0 0 1 4.3-3.6C8.8 5.5 8.3 6.7 8 8zm4 12c-.8-1.2-1.5-2.5-1.9-4h3.8c-.4 1.5-1.1 2.8-1.9 4zm2.3-6H9.7a14.7 14.7 0 0 1 0-4h4.6a14.7 14.7 0 0 1 0 4zm.3 5.6c.6-1.1 1.1-2.3 1.4-3.6h2.9a8 8 0 0 1-4.3 3.6zm1.7-5.6a16.5 16.5 0 0 0 0-4h3.4a8.2 8.2 0 0 1 0 4h-3.4z"/>',
         }
 
         const BADGES = {
-            cached: { label: "Cached", icon: "bolt", css: "background:#15803d;color:#ffffff", title: "Instantly available on your debrid service" },
+            cached: { label: "Cached", icon: "", css: "background:#15803d;color:#ffffff", title: "Instantly available on your debrid service" },
             remux: { label: "Remux", icon: "disc", css: "background:#b91c1c;color:#ffffff", title: "Untouched Blu-ray remux" },
             bd: { label: "Blu-ray", icon: "disc", css: "background:#1d4ed8;color:#ffffff", title: "Blu-ray release" },
             web: { label: "WEB", icon: "globe", css: "background:#facc15;color:#1c1917", title: "Web release" },
@@ -44,9 +43,11 @@ function init() {
 
         function badgeHtml(key) {
             const b = BADGES[key]
+            const icon = b.icon
+                ? '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' + ICONS[b.icon] + "</svg>"
+                : ""
             return '<span data-indicator-badge="' + key + '" title="' + b.title + '" style="' + BASE + ";" + b.css + '">' +
-                '<svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' +
-                ICONS[b.icon] + "</svg><span>" + b.label + "</span></span>"
+                icon + "<span>" + b.label + "</span></span>"
         }
 
         async function decorate(item) {
