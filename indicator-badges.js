@@ -77,10 +77,9 @@ function init() {
             const since = busy.get(item.id)
             if (since && Date.now() - since < 4000) { rerun.add(item.id); return }
             busy.set(item.id, Date.now())
-            try { await decorateOnce(item) } finally {
-                busy.delete(item.id)
-                if (rerun.delete(item.id)) decorate(item)
-            }
+            await decorateOnce(item)   // catches its own errors; no try/finally (Seanime's engine can crash on it)
+            busy.delete(item.id)
+            if (rerun.delete(item.id)) decorate(item)
         }
 
         async function decorateOnce(item) {
