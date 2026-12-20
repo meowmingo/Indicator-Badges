@@ -70,7 +70,20 @@ function init() {
                 icon + "<span>" + b.label + "</span></span>"
         }
 
+        // One run per result at a time: Seanime can report the same result twice in quick
+        // succession, and two overlapping runs would each add a badge row.
+        const busy = new Map(), rerun = new Set()
         async function decorate(item) {
+            const since = busy.get(item.id)
+            if (since && Date.now() - since < 4000) { rerun.add(item.id); return }
+            busy.set(item.id, Date.now())
+            try { await decorateOnce(item) } finally {
+                busy.delete(item.id)
+                if (rerun.delete(item.id)) decorate(item)
+            }
+        }
+
+        async function decorateOnce(item) {
             try {
                 const title = await item.queryOne("[data-torrent-preview-item-title]")
                 if (!title) return
@@ -103,11 +116,10 @@ function init() {
                 }
                 const wanted = keys.join(",")
 
-                const existing = await title.queryOne("[data-indicator-badges]")
-                if (existing) {
-                    if ((await existing.getAttribute("data-indicator-badges")) === wanted) return
-                    existing.remove()
-                }
+                // Keep exactly one badge row; clear any leftovers
+                const existing = await title.query("[data-indicator-badges]")
+                if (existing.length === 1 && (await existing[0].getAttribute("data-indicator-badges")) === wanted) return
+                for (const el of existing) el.remove()
                 if (!keys.length) return
 
                 const box = await ctx.dom.createElement("span")
